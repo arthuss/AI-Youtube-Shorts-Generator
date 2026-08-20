@@ -61,7 +61,7 @@ Don't want to self-host? The [AI Clipping API](https://muapi.ai/playground/ai-cl
 
 - Python 3.10+
 - For **API mode (default)**: a MuAPI key — powers download, transcription, highlight ranking, and clipping in a single dependency
-- For **Local mode** (`--mode local`): `ffmpeg` on your PATH and an LLM API key (`OPENAI_API_KEY` or `GEMINI_API_KEY`; only the LLM step is remote)
+- For **Local mode** (`--mode local`): `ffmpeg` on your PATH and either an LLM API key (`OPENAI_API_KEY` / `GEMINI_API_KEY`) or an authenticated Antigravity CLI (`agy`; only the LLM step is remote)
 
 ### Steps
 
@@ -92,11 +92,16 @@ Don't want to self-host? The [AI Clipping API](https://muapi.ai/playground/ai-cl
    MUAPI_API_KEY=your_muapi_key_here
 
    # Local mode (--mode local)
-   LLM_PROVIDER=openai         # openai or gemini
+   LLM_PROVIDER=openai         # openai, gemini, or antigravity
    OPENAI_API_KEY=your_openai_key_here
    OPENAI_MODEL=gpt-4o-mini          # optional, default gpt-4o-mini
    GEMINI_API_KEY=your_gemini_key_here
    GEMINI_MODEL=gemini-2.5-flash      # optional, default gemini-2.5-flash
+   GEMINI_PROVIDER=auto              # auto / sdk / cli / sdk_then_cli
+   ANTIGRAVITY_CLI_MODEL=gemini-2.5-flash
+   ANTIGRAVITY_CLI_FALLBACK_MODEL=   # optional fallback for CLI model/quota errors
+   # ANTIGRAVITY_CLI_HOME=/home/you  # optional, default is your HOME
+   # ANTIGRAVITY_BIN=/path/to/agy     # optional, auto-detected from PATH
    LOCAL_WHISPER_MODEL=base          # tiny / base / small / medium / large-v3
    LOCAL_WHISPER_DEVICE=auto         # auto / cpu / cuda
    LOCAL_OUTPUT_DIR=output           # where local mp4s land
@@ -117,6 +122,27 @@ python main.py "https://www.youtube.com/watch?v=VIDEO_ID" --mode local
 ```
 
 Local mode writes the rendered shorts to `./output/short_01.mp4`, `short_02.mp4`, … (override with `LOCAL_OUTPUT_DIR`).
+
+### Local web UI
+
+```bash
+python web_app.py
+```
+
+Open `http://127.0.0.1:7860` to run jobs from a browser. The UI supports either a YouTube URL or a local video upload, exposes the CLI settings, streams job logs, and links the generated clips plus the result JSON. Web jobs use isolated output folders under `.runtime/web/jobs/` unless you set an output directory in the UI.
+
+### Local Gemini providers
+
+When `LLM_PROVIDER=gemini`, `GEMINI_PROVIDER` controls how transcript prompts are sent to Gemini:
+
+| `GEMINI_PROVIDER` | Behavior |
+|---|---|
+| `auto` | Uses the Gemini SDK when `GEMINI_API_KEY` is set; otherwise uses Antigravity CLI if `agy` is available |
+| `sdk` | Uses `google-genai` with `GEMINI_API_KEY` / `GOOGLE_API_KEY` |
+| `cli` | Uses Antigravity CLI browser OAuth through `agy` |
+| `sdk_then_cli` | Tries SDK first, then falls back to Antigravity CLI for quota/auth/rate-limit/transport failures |
+
+You can also set `LLM_PROVIDER=antigravity` as shorthand for `LLM_PROVIDER=gemini` with `GEMINI_PROVIDER=cli`.
 
 ### With options
 
@@ -185,10 +211,10 @@ xargs -a urls.txt -I{} python main.py "{}"
 |---|---|---|
 | Download | MuAPI `/youtube-download` | `yt-dlp` for remote URLs, direct file path for local inputs |
 | Transcription | MuAPI `/openai-whisper` | `faster-whisper` (CPU or CUDA) |
-| Highlight LLM | MuAPI `gpt-5-mini` | `LLM_PROVIDER=openai` uses OpenAI (`gpt-4o-mini` by default), `LLM_PROVIDER=gemini` uses Gemini (`gemini-2.5-flash` by default) |
+| Highlight LLM | MuAPI `gpt-5-mini` | `LLM_PROVIDER=openai` uses OpenAI (`gpt-4o-mini` by default), `LLM_PROVIDER=gemini` uses Gemini SDK or Antigravity CLI (`gemini-2.5-flash` by default) |
 | Vertical crop | MuAPI `/autocrop` | `ffmpeg` + OpenCV face tracking |
 | Output | hosted URLs | local mp4 paths |
-| Required keys | `MUAPI_API_KEY` | `OPENAI_API_KEY` or `GEMINI_API_KEY` (+ `ffmpeg` on PATH) |
+| Required keys | `MUAPI_API_KEY` | `OPENAI_API_KEY`, `GEMINI_API_KEY`, or Antigravity CLI OAuth (+ `ffmpeg` on PATH) |
 
 ## How It Works
 
@@ -264,6 +290,7 @@ Audio is transcribed by MuAPI's `/openai-whisper` endpoint (server-side `whisper
 ```
 AI-Youtube-Shorts-Generator/
 ├── main.py                       CLI entry point
+├── web_app.py                    local browser UI
 ├── requirements.txt              core deps (api mode)
 ├── requirements-local.txt        optional deps for --mode local
 ├── .env.example
@@ -278,7 +305,7 @@ AI-Youtube-Shorts-Generator/
     └── local/                    --mode local backends (offline)
         ├── downloader.py         yt-dlp download
         ├── transcriber.py        faster-whisper transcription
-        ├── llm.py                OpenAI or Gemini client selector
+        ├── llm.py                OpenAI / Gemini SDK / Antigravity CLI selector
         └── clipper.py            ffmpeg cut + OpenCV vertical crop
 ```
 

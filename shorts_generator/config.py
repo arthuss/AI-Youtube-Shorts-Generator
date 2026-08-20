@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -13,9 +14,22 @@ POLL_TIMEOUT_SECONDS = float(os.getenv("MUAPI_POLL_TIMEOUT", "600"))
 # Local-mode (--mode local) settings — only consulted when running offline.
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "openai").strip().lower()
+GEMINI_PROVIDER = os.getenv("GEMINI_PROVIDER", "auto").strip().lower()
+GEMINI_SDK_MODEL = os.getenv("GEMINI_SDK_MODEL", GEMINI_MODEL)
+ANTIGRAVITY_BIN = os.getenv("ANTIGRAVITY_BIN", "").strip()
+ANTIGRAVITY_CLI_MODEL = os.getenv(
+    "ANTIGRAVITY_CLI_MODEL",
+    os.getenv("GEMINI_CLI_MODEL", GEMINI_MODEL),
+)
+ANTIGRAVITY_CLI_FALLBACK_MODEL = os.getenv("ANTIGRAVITY_CLI_FALLBACK_MODEL", "").strip()
+ANTIGRAVITY_CLI_HOME = os.getenv(
+    "ANTIGRAVITY_CLI_HOME",
+    os.getenv("GEMINI_CLI_HOME", str(Path.home())),
+)
+ANTIGRAVITY_CLI_TIMEOUT_SECONDS = float(os.getenv("ANTIGRAVITY_CLI_TIMEOUT_SECONDS", "420"))
 LOCAL_WHISPER_MODEL = os.getenv("LOCAL_WHISPER_MODEL", "base")
 LOCAL_WHISPER_DEVICE = os.getenv("LOCAL_WHISPER_DEVICE", "auto")  # auto / cpu / cuda
 LOCAL_OUTPUT_DIR = os.getenv("LOCAL_OUTPUT_DIR", "output")
@@ -61,7 +75,8 @@ def require_openai_key() -> str:
 def require_gemini_key() -> str:
     if not GEMINI_API_KEY:
         raise RuntimeError(
-            "GEMINI_API_KEY is not set. Local mode needs a Gemini key when LLM_PROVIDER=gemini. "
-            "Add it to your .env or export it, or switch LLM_PROVIDER back to openai."
+            "GEMINI_API_KEY is not set. Gemini SDK mode needs an API key. "
+            "Add it to your .env, export it, use GEMINI_PROVIDER=cli for Antigravity OAuth, "
+            "or switch LLM_PROVIDER back to openai."
         )
     return GEMINI_API_KEY
